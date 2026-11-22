@@ -82,46 +82,28 @@
         :ref="(aim.weeknum === currentWeek && aim.year == currentYear) ? 'currentWeekRef' : undefined">
         <Card class="gap-0 border-stone-800 bg-stone-900 py-0"
           :class="{ 'border-amber-400 ring-2 ring-amber-400': aim.weeknum === currentWeek }">
-          <Dialog>
-            <DialogTrigger
-              class="grid min-h-40 w-full cursor-pointer grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 rounded-xl p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
-              <span class="flex flex-col items-start gap-2">
-                <span
-                  class="grid h-9 w-9 place-items-center rounded bg-amber-400 text-sm font-semibold text-neutral-950">{{
-                    String(aim.weeknum).padStart(2, '0') }}</span>
-                <span class="text-xs font-semibold text-stone-400">Week {{ aim.weeknum }}</span>
-              </span>
-              <span class="min-w-0 whitespace-pre-wrap break-words text-stone-200">
-                {{ aim.aims || 'No aim set yet.' }}
-              </span>
-              <span class="col-span-2 flex items-center justify-between self-end text-xs text-stone-500">
-                <span>{{ aim.aims.length }}/50</span>
-                <span :class="aim.aims.trim() ? 'text-amber-400' : ''">{{ aim.aims.trim() ? 'Set' : 'Not set' }}</span>
-              </span>
-            </DialogTrigger>
-            <DialogContent
-              class="max-h-[90dvh] overflow-y-auto border-stone-800 bg-stone-900 text-stone-100 sm:max-w-3xl sm:p-8">
-              <DialogHeader>
-                <DialogTitle>Week {{ aim.weeknum }} aim</DialogTitle>
-              </DialogHeader>
-
-              <div class="space-y-2">
-                <Textarea :id="`edit-week-${aim.weeknum}`" v-model="aim.aims"
-                  :placeholder="`Aim for week ${aim.weeknum}`"
-                  class="min-h-48 resize-y border-stone-700 bg-stone-950 text-stone-100 placeholder:text-stone-600 focus-visible:ring-amber-400 sm:min-h-64" />
-              </div>
-
-              <DialogFooter>
-                <DialogClose as-child>
-                  <Button type="button"
-                    class="bg-amber-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-amber-300"
-                    @click="saveAim(aim)">
-                    Done
-                  </Button>
-                </DialogClose>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <WeeklyAimDialog :aim="aim" @saved="handleAimSaved">
+            <template #trigger>
+              <button
+                type="button"
+                class="grid min-h-40 w-full cursor-pointer grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 rounded-xl p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
+                <span class="flex flex-col items-start gap-2">
+                  <span
+                    class="grid h-9 w-9 place-items-center rounded bg-amber-400 text-sm font-semibold text-neutral-950">{{
+                      String(aim.weeknum).padStart(2, '0') }}</span>
+                  <span class="text-xs font-semibold text-stone-400">Week {{ aim.weeknum }}</span>
+                </span>
+                <span class="min-w-0 whitespace-pre-wrap break-words text-stone-200">
+                  {{ aim.aims || 'No aim set yet.' }}
+                </span>
+                <span class="col-span-2 flex items-center justify-between self-end text-xs text-stone-500">
+                  <span>{{ aim.aims.length }}/50</span>
+                  <span :class="aim.aims.trim() ? 'text-amber-400' : ''">{{ aim.aims.trim() ? 'Set' : 'Not set'
+                  }}</span>
+                </span>
+              </button>
+            </template>
+          </WeeklyAimDialog>
         </Card>
       </div>
     </section>
@@ -132,6 +114,8 @@
 import { nextTick, onMounted, useTemplateRef } from "vue";
 import getWeeksInYear from "~/utils/getWeeksInYear";
 import getWeekNumber from "~/utils/getWeekNumber";
+import type { WeeklyAim, YearlyAim } from "~/shared/types/aim";
+import WeeklyAimDialog from "~/components/aims/WeeklyAimDialog.vue";
 import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
 import {
@@ -154,19 +138,7 @@ import { Button } from "@/components/ui/button";
 const currentYear: number = new Date().getFullYear()
 const selectedYear = ref(String(currentYear));
 const year = computed(() => Number(selectedYear.value));
-interface Aim {
-  id?: number;
-  weeknum: number;
-  year: number;
-  aims: string;
-}
-
-interface YearlyAim {
-  year: number;
-  content: string;
-}
-
-const currentWeek: Number = getWeekNumber();
+const currentWeek: number = getWeekNumber();
 const currentWeekRef = useTemplateRef<HTMLElement[]>('currentWeekRef');
 onMounted(async () => {
   await nextTick();
@@ -179,11 +151,10 @@ const {
   data: aims,
   pending,
   error,
-  refresh,
-} = await useFetch<Aim[]>("/api/weeklyaim", {
+} = await useFetch<WeeklyAim[]>("/api/weeklyaim", {
   query: { year: year },
 });
-const aimList = computed<Aim[]>(() => {
+const aimList = computed<WeeklyAim[]>(() => {
   const totalWeeks = getWeeksInYear(year.value);
   return Array.from({ length: totalWeeks }, (_, index) => {
     const weeknum = index + 1;
@@ -218,29 +189,16 @@ const {
   }),
 });
 
-async function saveAim(aim: Aim) {
-  if (aim.id == null) {
-    const result = await $fetch<{ id: number }[]>('/api/weeklyaim', {
-      method: 'POST',
-      body: {
-        weeknum: aim.weeknum,
-        year: aim.year,
-        aims: aim.aims,
-      },
-    });
+function handleAimSaved(savedAim: WeeklyAim) {
+  const index = aims.value?.findIndex(
+    (aim) => aim.weeknum === savedAim.weeknum && Number(aim.year) === Number(savedAim.year),
+  ) ?? -1;
 
-    // The next save should update this row instead of inserting another one.
-    aim.id = result[0]?.id;
-  } else {
-    await $fetch('/api/weeklyaim', {
-      method: 'PATCH',
-      body: {
-        id: aim.id,
-        aims: aim.aims,
-      },
-    });
+  if (index === -1) {
+    aims.value = [...(aims.value ?? []), savedAim];
+  } else if (aims.value) {
+    aims.value[index] = savedAim;
   }
-  await refresh();
 }
 
 async function saveYearlyAim(aim: YearlyAim) {

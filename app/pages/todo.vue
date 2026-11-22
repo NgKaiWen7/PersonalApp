@@ -22,6 +22,7 @@ const { data: todos } = await useFetch("/api/todo", {
 </script>
 <template>
     <div class="flex h-screen flex-col">
+        <todoWeeklyScroller :selected-date="selectedDate" />
         <todoDateScroller @date-change="handleDateChange" />
 
         <div class="min-h-0 flex-1">
