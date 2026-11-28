@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Editor from '~/components/note/Editor.vue';
 import { ArrowLeft } from "@lucide/vue";
+import { Button } from '@/components/ui/button'
 
 function handleBack() {
     navigateTo("/notes");

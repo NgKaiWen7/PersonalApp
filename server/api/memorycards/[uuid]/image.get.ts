@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
   try {
     const image = await readFile(imagePath);
     setHeader(event, "Content-Type", "image/png");
-    setHeader(event, "Cache-Control", "public, max-age=86400");
+    setHeader(event, "Cache-Control", "private, no-cache");
     return image;
   } catch {
     throw createError({

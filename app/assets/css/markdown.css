@@ -1,0 +1,487 @@
+/* =========================================
+   GOLDEN MINIMALIST MARKDOWN
+   ========================================= */
+
+.markdown-body {
+    --md-gold: #fbbf24;
+    --md-gold-light: #fde68a;
+    --md-gold-dark: #d97706;
+    --md-text: #e5e5e5;
+    --md-muted: #a3a3a3;
+    --md-border: #303030;
+    --md-surface: #171717;
+    --md-code-bg: #121212;
+    --md-gold-tint: rgba(251, 191, 36, 0.06);
+
+    color: var(--md-text);
+    font-size: 0.95rem;
+    line-height: 1.85;
+    letter-spacing: 0.005em;
+    overflow-wrap: break-word;
+    min-width: 0;
+}
+
+/* =========================================
+   HEADINGS
+   ========================================= */
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.025em;
+    margin-top: 2rem;
+    margin-bottom: 0.85rem;
+    scroll-margin-top: 2rem;
+}
+
+.markdown-body h1 {
+    font-size: 2rem;
+    color: var(--md-gold);
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--md-border);
+}
+
+.markdown-body h2 {
+    font-size: 1.5rem;
+    color: var(--md-gold);
+    border-left: 3px solid var(--md-gold);
+    padding-left: 0.85rem;
+}
+
+.markdown-body h3 {
+    font-size: 1.25rem;
+    color: var(--md-gold-light);
+}
+
+.markdown-body h4 {
+    font-size: 1.1rem;
+    color: var(--md-text);
+}
+
+.markdown-body h5 {
+    font-size: 1rem;
+    color: var(--md-text);
+}
+
+.markdown-body h6 {
+    font-size: 0.875rem;
+    color: var(--md-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.markdown-body > :first-child {
+    margin-top: 0;
+}
+
+.markdown-body > :last-child {
+    margin-bottom: 0;
+}
+
+/* =========================================
+   TEXT
+   ========================================= */
+
+.markdown-body p {
+    margin: 0.85rem 0;
+}
+
+.markdown-body strong {
+    font-weight: 650;
+    color: var(--md-gold-light);
+}
+
+.markdown-body em {
+    font-style: italic;
+    color: var(--md-muted);
+}
+
+.markdown-body del {
+    color: var(--md-muted);
+    text-decoration: line-through;
+}
+
+.markdown-body mark {
+    background: rgba(251, 191, 36, 0.16);
+    color: var(--md-gold-light);
+    padding: 0.15em 0.3em;
+    border-radius: 3px;
+}
+
+.markdown-body ::selection {
+    background: rgba(251, 191, 36, 0.25);
+    color: var(--md-text);
+}
+
+/* =========================================
+   LINKS
+   ========================================= */
+
+.markdown-body a {
+    color: var(--md-gold);
+    text-decoration: underline;
+    text-decoration-color: rgba(251, 191, 36, 0.35);
+    text-underline-offset: 4px;
+
+    transition:
+        color 150ms ease,
+        text-decoration-color 150ms ease;
+}
+
+.markdown-body a:hover {
+    color: var(--md-gold-light);
+    text-decoration-color: var(--md-gold-light);
+}
+
+.markdown-body a:focus-visible {
+    outline: 2px solid var(--md-gold);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+/* =========================================
+   LISTS
+   ========================================= */
+
+.markdown-body ul,
+.markdown-body ol {
+    padding-left: 1.6rem;
+    margin: 1rem 0;
+}
+
+.markdown-body ul {
+    list-style-type: disc;
+}
+
+.markdown-body ol {
+    list-style-type: decimal;
+}
+
+.markdown-body li {
+    padding-left: 0.25rem;
+    margin: 0.35rem 0;
+}
+
+.markdown-body li::marker {
+    color: var(--md-gold);
+    font-weight: 600;
+}
+
+.markdown-body li > p {
+    margin: 0.3rem 0;
+}
+
+.markdown-body li > ul,
+.markdown-body li > ol {
+    margin: 0.4rem 0;
+}
+
+.markdown-body ul ul {
+    list-style-type: circle;
+}
+
+.markdown-body ul ul ul {
+    list-style-type: square;
+}
+
+/* Task lists */
+
+.markdown-body li:has(> input[type="checkbox"]) {
+    list-style: none;
+}
+
+.markdown-body input[type="checkbox"] {
+    accent-color: var(--md-gold);
+    margin-right: 0.5rem;
+    vertical-align: middle;
+}
+
+/* =========================================
+   INLINE CODE
+   ========================================= */
+
+.markdown-body code,
+.markdown-body kbd,
+.markdown-body samp {
+    font-family:
+        "JetBrains Mono",
+        "Fira Code",
+        ui-monospace,
+        SFMono-Regular,
+        Consolas,
+        monospace;
+}
+
+.markdown-body :not(pre) > code {
+    background: var(--md-gold-tint);
+    color: var(--md-gold-light);
+    border: 1px solid rgba(251, 191, 36, 0.12);
+    border-radius: 4px;
+    padding: 0.15em 0.4em;
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================
+   CODE BLOCKS
+   ========================================= */
+
+.markdown-body pre {
+    position: relative;
+    background: var(--md-code-bg);
+    border: 1px solid var(--md-border);
+    border-top: 2px solid var(--md-gold-dark);
+    border-radius: 8px;
+
+    padding: 1.15rem 1.25rem;
+    margin: 1.4rem 0;
+
+    font-size: 0.85rem;
+    line-height: 1.75;
+
+    overflow-x: auto;
+    tab-size: 4;
+}
+
+.markdown-body pre code {
+    display: block;
+    background: transparent;
+    color: inherit;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+/* =========================================
+   BLOCKQUOTES
+   ========================================= */
+
+.markdown-body blockquote {
+    border-left: 3px solid var(--md-gold);
+    background: var(--md-gold-tint);
+    border-radius: 0 6px 6px 0;
+
+    padding: 0.85rem 1.2rem;
+    margin: 1.4rem 0;
+
+    color: var(--md-muted);
+}
+
+.markdown-body blockquote p:first-child {
+    margin-top: 0;
+}
+
+.markdown-body blockquote p:last-child {
+    margin-bottom: 0;
+}
+
+.markdown-body blockquote strong {
+    color: var(--md-gold);
+}
+
+/* =========================================
+   TABLES
+   ========================================= */
+
+.markdown-body table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.9rem;
+}
+
+.markdown-body thead {
+    background: var(--md-gold-tint);
+}
+
+.markdown-body th {
+    color: var(--md-gold);
+    font-weight: 600;
+    text-align: left;
+    border-bottom: 2px solid var(--md-gold-dark);
+    padding: 0.85rem 1rem;
+}
+
+.markdown-body td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--md-border);
+    vertical-align: top;
+}
+
+.markdown-body tbody tr {
+    transition: background 150ms ease;
+}
+
+.markdown-body tbody tr:hover {
+    background: var(--md-gold-tint);
+}
+
+/* =========================================
+   IMAGES
+   ========================================= */
+
+.markdown-body img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.5rem auto;
+
+    border: 1px solid var(--md-border);
+    border-radius: 8px;
+}
+
+.markdown-body figure {
+    margin: 1.5rem 0;
+}
+
+.markdown-body figcaption {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--md-muted);
+    margin-top: 0.75rem;
+}
+
+/* =========================================
+   HORIZONTAL DIVIDERS
+   ========================================= */
+
+.markdown-body hr {
+    border: 0;
+    height: 1px;
+    margin: 2rem 0;
+
+    background: linear-gradient(
+        to right,
+        transparent,
+        var(--md-gold-dark),
+        transparent
+    );
+}
+
+/* =========================================
+   KEYBOARD SHORTCUTS
+   ========================================= */
+
+.markdown-body kbd {
+    background: var(--md-surface);
+    color: var(--md-gold-light);
+
+    border: 1px solid var(--md-border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+
+    padding: 0.15rem 0.4rem;
+    font-size: 0.8em;
+}
+
+/* =========================================
+   COLLAPSIBLE CONTENT
+   ========================================= */
+
+.markdown-body details {
+    border: 1px solid var(--md-border);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    margin: 1rem 0;
+}
+
+.markdown-body summary {
+    color: var(--md-gold);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.markdown-body details[open] summary {
+    margin-bottom: 0.75rem;
+}
+
+/* =========================================
+   MATHEMATICS — KATEX
+   ========================================= */
+
+.markdown-body .katex {
+    font-size: 1.05em;
+}
+
+.markdown-body .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    padding: 1.15rem 0.75rem;
+    margin: 1.5rem 0;
+
+    background: var(--md-gold-tint);
+    border-radius: 6px;
+}
+
+/* =========================================
+   SCROLLBARS
+   ========================================= */
+
+.markdown-body pre,
+.markdown-body table,
+.markdown-body .katex-display {
+    scrollbar-width: thin;
+    scrollbar-color: #525252 transparent;
+}
+
+.markdown-body ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.markdown-body ::-webkit-scrollbar-thumb {
+    background: #525252;
+    border-radius: 10px;
+}
+
+.markdown-body ::-webkit-scrollbar-thumb:hover {
+    background: var(--md-gold-dark);
+}
+
+/* =========================================
+   RESPONSIVE
+   ========================================= */
+
+@media (max-width: 640px) {
+    .markdown-body {
+        font-size: 0.9rem;
+        line-height: 1.75;
+    }
+
+    .markdown-body h1 {
+        font-size: 1.65rem;
+    }
+
+    .markdown-body h2 {
+        font-size: 1.3rem;
+    }
+
+    .markdown-body h3 {
+        font-size: 1.15rem;
+    }
+
+    .markdown-body pre {
+        padding: 0.85rem;
+        font-size: 0.8rem;
+    }
+
+    .markdown-body th,
+    .markdown-body td {
+        padding: 0.6rem 0.75rem;
+    }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .markdown-body * {
+        transition: none;
+    }
+}
