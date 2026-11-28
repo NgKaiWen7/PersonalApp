@@ -15,7 +15,6 @@ const emit = defineEmits(['deleteNote'])
 interface Note {
     id: string;
     title: string;
-    description: string;
     content: string;
 }
 
@@ -28,7 +27,6 @@ const { data: note, pending, error } = await useFetch<Note>(
 );
 
 const title = ref(note.value?.title ?? "");
-const description = ref(note.value?.description ?? "");
 const content = ref(note.value?.content ?? "");
 const cursorPosition = ref(0);
 
@@ -44,7 +42,6 @@ async function saveNote() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
             title: title.value,
-            description: description.value,
             content: content.value,
         }),
     });
@@ -75,8 +72,9 @@ function toggleView() {
 }
 
 const renderedHtml = computed(() => {
-    const rawHtml = marked.parse(content.value);
-    const sanitizedHTML = DOMPurify.sanitize(rawHtml);
+    const headerHtml = marked.parse(`# ${title.value}`);
+    const contentHtml = marked.parse(content.value);
+    const sanitizedHTML = DOMPurify.sanitize(headerHtml + '\n' + contentHtml);
     return sanitizedHTML
 });
 
@@ -135,9 +133,6 @@ onUnmounted(() => clearTimeout(saveTimer));
             <Trash2 class="size-4" />
         </Button>
     </div>
-    <Textarea v-model="description" rows="2"
-        class="mt-1 w-full resize-none bg-transparent text-sm text-slate-400 outline-none" placeholder="Description"
-        @blur="handleChange" />
     <ClientOnly>
         <div v-if="isMarkdown" class="markdown-body" v-html="renderedHtml" />
         <Textarea v-else="" v-model="content" ref="editorRef"

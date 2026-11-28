@@ -12,12 +12,11 @@ export default defineEventHandler(async (event) => {
         UPDATE notes
         SET
             title = $1,
-            description = $2,
-            content = $3
-        WHERE id = $4
-        RETURNING id, title, description, category, content
+            content = $2
+        WHERE id = $3
+        RETURNING id, title, category, content
         `,
-    [body.title, body.description, body.content, uuid],
+    [body.title, body.content, uuid],
   );
 
   if (result.rows.length === 0) {

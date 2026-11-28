@@ -68,7 +68,7 @@ async function handleDelete(id: string) {
 
     <div class="space-y-3 overflow-y-auto">
         <div v-for="note in notes" :key="note.id">
-            <NoteCard v-if="note.id !== selectedNoteId" :title="note.title" :description="note.description"
+            <NoteCard v-if="note.id !== selectedNoteId" :title="note.title"
                 @click="openNote(note.id)" />
             <NoteEditor v-else :note-id="note.id" @deleteNote="handleDelete(note.id)" />
         </div>

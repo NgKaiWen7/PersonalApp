@@ -13,7 +13,6 @@ export default defineEventHandler(async (event) => {
         SELECT
             id,
             title,
-            description,
             category,
             content
         FROM notes

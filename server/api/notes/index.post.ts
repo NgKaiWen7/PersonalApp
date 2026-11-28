@@ -2,18 +2,16 @@ export default defineEventHandler(async (event) => {
     const body = await readBody(event);
     const bookId = String(body.book_id ?? "").trim();
     const bookColumn = bookId ? ", study_source_id" : "";
-    const bookValue = bookId ? ", $5" : "";
+    const bookValue = bookId ? ", $4" : "";
     const values = bookId
         ? [
               body.title ?? "",
-              body.description ?? "",
               body.category ?? "",
               body.content ?? "",
               bookId,
           ]
         : [
               body.title ?? "",
-              body.description ?? "",
               body.category ?? "",
               body.content ?? "",
           ];
@@ -23,15 +21,13 @@ export default defineEventHandler(async (event) => {
                   `
                   INSERT INTO notes (
                       title,
-                      description,
                       category,
                       content${bookColumn}
                   )
-                  VALUES ($1, $2, $3, $4${bookValue})
+                  VALUES ($1, $2, $3${bookValue})
                   RETURNING
                       id,
                       title,
-                      description,
                       category,
                       content,
                       last_edited_date
