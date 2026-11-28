@@ -36,7 +36,7 @@ const emit = defineEmits<{
 }>();
 
 const form = reactive<BookMetadata>({ ...props.book });
-const categoryInput = ref(props.book.category.join(", "));
+const categoryInput = ref(props.book?.category.join(", "));
 
 watch(
     () => props.book,
