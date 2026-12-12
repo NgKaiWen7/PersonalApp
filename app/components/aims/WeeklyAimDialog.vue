@@ -13,8 +13,6 @@ import {
 } from "~/components/ui/dialog";
 import { Textarea } from "~/components/ui/textarea";
 
-const MAX_LENGTH = 200;
-
 const props = defineProps<{
   aim: WeeklyAim;
 }>();
@@ -101,14 +99,12 @@ async function saveAim() {
       <div class="space-y-2">
         <Textarea
           v-model="draft"
-          :maxlength="MAX_LENGTH"
           :placeholder="`Main focus for week ${aim.weeknum}…`"
           class="min-h-40 resize-y"
         />
-        <div class="flex items-center justify-between text-xs text-muted-foreground">
-          <span class="text-destructive">{{ saveError }}</span>
-          <span>{{ draft.length }}/{{ MAX_LENGTH }}</span>
-        </div>
+        <p v-if="saveError" class="text-xs text-destructive">
+          {{ saveError }}
+        </p>
       </div>
 
       <DialogFooter class="gap-2">

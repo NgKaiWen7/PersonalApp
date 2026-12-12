@@ -174,14 +174,12 @@ function isCurrentWeek(aim: WeeklyAim) {
           <div class="space-y-2">
             <Textarea
               v-model="yearlyDraft"
-              maxlength="400"
               :placeholder="`Overarching aim for ${year}…`"
               class="min-h-40 resize-y"
             />
-            <div class="flex items-center justify-between text-xs text-muted-foreground">
-              <span class="text-destructive">{{ yearlySaveError }}</span>
-              <span>{{ yearlyDraft.length }}/400</span>
-            </div>
+            <p v-if="yearlySaveError" class="text-xs text-destructive">
+              {{ yearlySaveError }}
+            </p>
           </div>
 
           <DialogFooter class="gap-2">
@@ -264,7 +262,7 @@ function isCurrentWeek(aim: WeeklyAim) {
 
           <div class="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
             <span :class="aim.aims.trim() && 'font-medium text-primary'">
-              {{ aim.aims.trim() ? "Aim set" : "Not set" }} · {{ aim.aims.length }}/200
+              {{ aim.aims.trim() ? "Aim set" : "Not set" }}
             </span>
 
             <NuxtLink :to="getDailyRouteForWeek(aim)" class="hover:text-primary">
