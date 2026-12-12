@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckSquare, Eye, SquarePen } from "@lucide/vue";
+import { CheckSquare, Eye, Save, SquarePen } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,19 +22,20 @@ const emit = defineEmits<{
 const localTitle = ref(props.title);
 const localDescription = ref(props.description);
 const checklistPreview = ref(false);
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 watch(
   () => [props.uuid, props.title, props.description] as const,
   ([, nextTitle, nextDesc]) => {
-    clearTimeout(saveTimer);
     localTitle.value = nextTitle;
     localDescription.value = nextDesc;
   },
 );
 
-function flushSave() {
-  clearTimeout(saveTimer);
+const isDirty = computed(
+  () => localTitle.value !== props.title || localDescription.value !== props.description,
+);
+
+function handleSave() {
   emit("save", {
     uuid: props.uuid,
     title: localTitle.value,
@@ -42,16 +43,10 @@ function flushSave() {
   });
 }
 
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushSave, 500);
-}
-
 function insertTaskItem() {
   const prefix = localDescription.value && !localDescription.value.endsWith("\n") ? "\n" : "";
   localDescription.value = `${localDescription.value}${prefix}- [ ] `;
   checklistPreview.value = false;
-  scheduleSave();
 }
 
 const parsedLines = computed(() =>
@@ -76,14 +71,11 @@ function toggleTaskLine(lineIndex: number) {
     (_, p1, state, p3) => `${p1}${state.toLowerCase() === "x" ? " " : "x"}${p3}`,
   );
   localDescription.value = lines.join("\n");
-  flushSave();
 }
-
-onUnmounted(() => clearTimeout(saveTimer));
 </script>
 
 <template>
-  <div class="flex h-full flex-col">
+  <div class="flex h-full flex-col" @keydown.meta.s.prevent="handleSave" @keydown.ctrl.s.prevent="handleSave">
     <Saved :show="Boolean(saved)" />
 
     <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2 text-xs text-muted-foreground">
@@ -92,8 +84,8 @@ onUnmounted(() => clearTimeout(saveTimer));
         <span v-if="taskStats.total > 0" class="rounded bg-accent px-2 py-0.5 text-primary">
           {{ taskStats.done }}/{{ taskStats.total }} done
         </span>
-        <span v-if="saving" class="text-primary">Saving…</span>
-        <span v-else-if="errorMessage" class="text-destructive">{{ errorMessage }}</span>
+        <span v-if="isDirty && !saving" class="text-primary">Unsaved changes</span>
+        <span v-if="errorMessage" class="text-destructive">{{ errorMessage }}</span>
       </div>
 
       <div class="flex items-center gap-1.5">
@@ -113,6 +105,16 @@ onUnmounted(() => clearTimeout(saveTimer));
           <Eye v-else class="size-3.5" />
           {{ checklistPreview ? "Edit" : "Checklist" }}
         </Button>
+
+        <Button
+          type="button"
+          size="xs"
+          :disabled="saving || !isDirty"
+          @click="handleSave"
+        >
+          <Save class="size-3.5" />
+          {{ saving ? "Saving…" : "Save" }}
+        </Button>
       </div>
     </div>
 
@@ -123,8 +125,6 @@ onUnmounted(() => clearTimeout(saveTimer));
         v-model="localTitle"
         class="h-auto rounded-none border-0 bg-transparent px-5 py-4 text-2xl font-bold shadow-none focus-visible:ring-0 sm:text-4xl"
         placeholder="Daily Aim Title"
-        @input="scheduleSave"
-        @blur="flushSave"
       />
 
       <div v-if="checklistPreview" class="min-h-[55vh] flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
@@ -154,8 +154,6 @@ onUnmounted(() => clearTimeout(saveTimer));
         v-model="localDescription"
         class="min-h-[55vh] flex-1 resize-none rounded-none border-0 bg-transparent px-5 py-3 text-base leading-8 shadow-none focus-visible:ring-0 sm:text-lg"
         placeholder="Write your daily aims and tasks (use '- [ ] task' for checkboxes)…"
-        @input="scheduleSave"
-        @blur="flushSave"
       />
     </template>
   </div>
