@@ -1,217 +1,278 @@
-<template>
-  <main class="min-h-screen bg-neutral-950 px-5 py-12 text-stone-100">
-    <CardHeader class="mx-auto mb-8 max-w-6xl px-0">
-      <CardTitle class="text-4xl font-bold tracking-tight text-amber-400 sm:text-5xl">{{ selectedYear }} Planning
-      </CardTitle>
-      <CardDescription class="text-stone-400">“Set your aim for the year. Plan the steps. Make each week count.”
-      </CardDescription>
-      <CardDescription class="mt-2 text-stone-500">
-        {{ completedAimCount }} of {{ aimList.length }} weekly aims set for {{ selectedYear }}.
-      </CardDescription>
-    </CardHeader>
-    <div class="sticky top-0 z-20 -mx-5 mb-6 bg-neutral-950 px-5 py-3">
-      <Dialog>
-        <Card
-          class="mx-auto mb-3 w-full max-w-6xl gap-0 border-amber-400/40 bg-stone-900 py-0 transition-colors hover:border-amber-400">
-          <DialogTrigger
-            class="grid w-full cursor-pointer grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 rounded-xl p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:p-6">
-            <span class="flex flex-col items-start gap-2">
-              <span class="rounded bg-amber-400 px-3 py-2 text-sm font-bold text-neutral-950">{{ selectedYear }}</span>
-              <span class="text-xs font-semibold text-stone-400">Yearly aim</span>
-            </span>
-            <span class="min-w-0 whitespace-pre-wrap break-words text-stone-200">
-              {{ yearlyAim.content || 'No yearly aim set yet.' }}
-            </span>
-          </DialogTrigger>
-        </Card>
-        <DialogContent
-          class="max-h-[90dvh] overflow-y-auto border-stone-800 bg-stone-900 text-stone-100 sm:max-w-3xl sm:p-8">
-          <DialogHeader>
-            <DialogTitle>{{ selectedYear }} yearly aim</DialogTitle>
-            <DialogDescription class="text-stone-400">
-              Choose the main intention you want to guide this year.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div class="space-y-2">
-            <label :for="`edit-year-${selectedYear}`" class="text-sm font-medium text-stone-300">
-              Your yearly aim
-            </label>
-            <Textarea :id="`edit-year-${selectedYear}`" v-model="yearlyAim.content" maxlength="200"
-              :placeholder="`Aim for ${selectedYear}`"
-              class="min-h-48 resize-y border-stone-700 bg-stone-950 text-stone-100 placeholder:text-stone-600 focus-visible:ring-amber-400 sm:min-h-64" />
-            <p class="text-right text-xs text-stone-500">{{ yearlyAim.content.length }}/200</p>
-          </div>
-
-          <DialogFooter>
-            <DialogClose as-child>
-              <Button type="button" class="bg-amber-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-amber-300"
-                @click="saveYearlyAim(yearlyAim)">
-                Done
-              </Button>
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <div class="mx-auto max-w-6xl">
-        <Tabs v-model="selectedYear">
-          <TabsList class="w-full">
-            <TabsTrigger class="flex-1" :value="String(currentYear - 1)">
-              {{ currentYear - 1 }}
-            </TabsTrigger>
-
-            <TabsTrigger class="flex-1" :value="String(currentYear)">
-              {{ currentYear }}
-            </TabsTrigger>
-
-            <TabsTrigger class="flex-1" :value="String(currentYear + 1)">
-              {{ currentYear + 1 }}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-    </div>
-
-    <p v-if="pending" class="mx-auto max-w-6xl rounded border border-stone-800 bg-stone-900 p-5 text-stone-400">Loading
-      your aims…</p>
-    <p v-else-if="error" class="mx-auto max-w-6xl rounded border border-red-900 bg-stone-900 p-5 text-red-300">Unable to
-      load aims.</p>
-    <section v-else class="mx-auto grid max-w-6xl grid-cols-1 gap-4">
-      <div v-for="aim in aimList" :key="aim.weeknum"
-        :ref="(aim.weeknum === currentWeek && aim.year == currentYear) ? 'currentWeekRef' : undefined">
-        <Card class="gap-0 border-stone-800 bg-stone-900 py-0"
-          :class="{ 'border-amber-400 ring-2 ring-amber-400': aim.weeknum === currentWeek }">
-          <WeeklyAimDialog :aim="aim" @saved="handleAimSaved">
-            <template #trigger>
-              <button
-                type="button"
-                class="grid min-h-40 w-full cursor-pointer grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 rounded-xl p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
-                <span class="flex flex-col items-start gap-2">
-                  <span
-                    class="grid h-9 w-9 place-items-center rounded bg-amber-400 text-sm font-semibold text-neutral-950">{{
-                      String(aim.weeknum).padStart(2, '0') }}</span>
-                  <span class="text-xs font-semibold text-stone-400">Week {{ aim.weeknum }}</span>
-                </span>
-                <span class="min-w-0 whitespace-pre-wrap break-words text-stone-200">
-                  {{ aim.aims || 'No aim set yet.' }}
-                </span>
-                <span class="col-span-2 flex items-center justify-between self-end text-xs text-stone-500">
-                  <span>{{ aim.aims.length }}/50</span>
-                  <span :class="aim.aims.trim() ? 'text-amber-400' : ''">{{ aim.aims.trim() ? 'Set' : 'Not set'
-                  }}</span>
-                </span>
-              </button>
-            </template>
-          </WeeklyAimDialog>
-        </Card>
-      </div>
-    </section>
-  </main>
-</template>
-
 <script lang="ts" setup>
-import { nextTick, onMounted, useTemplateRef } from "vue";
-import getWeeksInYear from "~/utils/getWeeksInYear";
-import getWeekNumber from "~/utils/getWeekNumber";
-import type { WeeklyAim, YearlyAim } from "~/shared/types/aim";
+import { CalendarDays, CheckCircle2, Target } from "@lucide/vue";
+import { getWeekDateRange } from "~/composables/useAims";
+import { formatLocalDate } from "~/composables/useTodo";
+import type { WeeklyAim } from "~/shared/types/aim";
 import WeeklyAimDialog from "~/components/aims/WeeklyAimDialog.vue";
-import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
+import { Card } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogClose,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs'
+} from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-const currentYear: number = new Date().getFullYear()
-const selectedYear = ref(String(currentYear));
-const year = computed(() => Number(selectedYear.value));
-const currentWeek: number = getWeekNumber();
-const currentWeekRef = useTemplateRef<HTMLElement[]>('currentWeekRef');
-onMounted(async () => {
-  await nextTick();
-  const element = currentWeekRef.value?.[0];
-  element?.scrollIntoView({ behavior: "smooth", block: "center", });
-});
 
+definePageMeta({ middleware: "auth" });
 
 const {
-  data: aims,
-  pending,
-  error,
-} = await useFetch<WeeklyAim[]>("/api/weeklyaim", {
-  query: { year: year },
-});
-const aimList = computed<WeeklyAim[]>(() => {
-  const totalWeeks = getWeeksInYear(year.value);
-  return Array.from({ length: totalWeeks }, (_, index) => {
-    const weeknum = index + 1;
-    const existingAim = aims.value?.find(
-      (aim) =>
-        aim.weeknum === weeknum &&
-        Number(aim.year) === year.value,
-    );
+  currentYear,
+  currentWeek,
+  selectedYearStr,
+  year,
+  yearlyAim,
+  yearlyPending,
+  yearlySaving,
+  yearlySaveError,
+  aimList,
+  completedAimCount,
+  weeklyPending,
+  weeklyError,
+  upsertLocalWeeklyAim,
+  saveYearlyAim,
+} = useAims();
 
-    return (
-      existingAim ?? {
-        weeknum,
-        year: year.value,
-        aims: "",
-      }
-    );
+const yearlyDialogOpen = ref(false);
+const yearlyDraft = ref("");
+const savedFlash = ref(false);
+let savedTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(yearlyDialogOpen, (isOpen) => {
+  if (isOpen) yearlyDraft.value = yearlyAim.value.content;
+});
+
+const weekElementMap = ref<Record<number, HTMLElement>>({});
+
+function scrollToCurrentWeek() {
+  if (year.value !== currentYear) return;
+  nextTick(() => {
+    weekElementMap.value[currentWeek]?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
   });
+}
+
+onMounted(scrollToCurrentWeek);
+watch(year, (nextYear) => {
+  if (nextYear === currentYear) scrollToCurrentWeek();
 });
 
-const completedAimCount = computed(() =>
-  aimList.value.filter((aim) => aim.aims.trim().length > 0).length,
-);
+function triggerSavedFlash() {
+  savedFlash.value = true;
+  clearTimeout(savedTimer);
+  savedTimer = setTimeout(() => {
+    savedFlash.value = false;
+  }, 1200);
+}
 
-const {
-  data: yearlyAim,
-  refresh: refreshYearlyAim,
-} = await useFetch<YearlyAim>("/api/yearlyaim", {
-  query: { year },
-  default: () => ({
-    year: year.value,
-    content: "",
-  }),
-});
-
-function handleAimSaved(savedAim: WeeklyAim) {
-  const index = aims.value?.findIndex(
-    (aim) => aim.weeknum === savedAim.weeknum && Number(aim.year) === Number(savedAim.year),
-  ) ?? -1;
-
-  if (index === -1) {
-    aims.value = [...(aims.value ?? []), savedAim];
-  } else if (aims.value) {
-    aims.value[index] = savedAim;
+async function handleSaveYearly() {
+  try {
+    await saveYearlyAim(yearlyDraft.value);
+    yearlyDialogOpen.value = false;
+    triggerSavedFlash();
+  } catch {
+    // yearlySaveError shown in dialog
   }
 }
 
-async function saveYearlyAim(aim: YearlyAim) {
-  const savedAim = await $fetch<YearlyAim>("/api/yearlyaim", {
-    method: "POST",
-    body: {
-      year: aim.year,
-      content: aim.content,
-    },
-  });
-
-  yearlyAim.value = savedAim;
-  await refreshYearlyAim();
+function handleWeeklySaved(savedAim: WeeklyAim) {
+  upsertLocalWeeklyAim(savedAim);
+  triggerSavedFlash();
 }
 
+function getDailyRouteForWeek(aim: WeeklyAim): string {
+  if (aim.year === currentYear && aim.weeknum === currentWeek) return "/todo";
+  const { start } = getWeekDateRange(aim.year, aim.weeknum);
+  const localMonday = new Date(
+    start.getUTCFullYear(),
+    start.getUTCMonth(),
+    start.getUTCDate(),
+  );
+  return `/todo?date=${formatLocalDate(localMonday)}`;
+}
+
+function isCurrentWeek(aim: WeeklyAim) {
+  return aim.weeknum === currentWeek && aim.year === currentYear;
+}
 </script>
+
+<template>
+  <div class="mx-auto max-w-6xl space-y-6">
+    <Saved :show="savedFlash" />
+
+    <!-- Header -->
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight text-primary">
+          {{ year }} Aim Planning
+        </h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Set your aim for the year. Plan the steps. Make each week count.
+        </p>
+        <p class="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <CheckCircle2 class="size-3.5 text-primary" />
+          {{ completedAimCount }} of {{ aimList.length }} weekly aims set
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          v-if="year === currentYear"
+          type="button"
+          variant="outline"
+          size="sm"
+          @click="scrollToCurrentWeek"
+        >
+          <Target class="size-4 text-crimson" />
+          Week {{ currentWeek }}
+        </Button>
+        <NuxtLink to="/todo">
+          <Button type="button" size="sm">
+            <CalendarDays class="size-4" />
+            Today's Plan
+          </Button>
+        </NuxtLink>
+      </div>
+    </div>
+
+    <!-- Sticky Yearly Aim & Year Switcher -->
+    <div class="sticky top-14 z-20 -mx-4 space-y-3 border-b bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+      <Dialog v-model:open="yearlyDialogOpen">
+        <Card class="gap-0 border-primary/40 py-0 transition-colors hover:border-primary">
+          <DialogTrigger
+            class="grid w-full cursor-pointer grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 p-4 text-left sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5"
+          >
+            <div class="flex flex-col items-start gap-1">
+              <span class="rounded bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">
+                {{ year }}
+              </span>
+              <span class="text-xs text-muted-foreground">Yearly aim</span>
+            </div>
+            <p
+              class="min-w-0 whitespace-pre-wrap break-words text-sm leading-relaxed"
+              :class="!yearlyAim.content && 'italic text-muted-foreground'"
+            >
+              {{ yearlyPending ? "Loading…" : yearlyAim.content || "No yearly aim set yet. Click to define your overarching goal." }}
+            </p>
+          </DialogTrigger>
+        </Card>
+
+        <DialogContent class="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle class="text-primary">{{ year }} Yearly Aim</DialogTitle>
+            <DialogDescription>
+              Choose the main intention guiding {{ year }}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div class="space-y-2">
+            <Textarea
+              v-model="yearlyDraft"
+              maxlength="400"
+              :placeholder="`Overarching aim for ${year}…`"
+              class="min-h-40 resize-y"
+            />
+            <div class="flex items-center justify-between text-xs text-muted-foreground">
+              <span class="text-destructive">{{ yearlySaveError }}</span>
+              <span>{{ yearlyDraft.length }}/400</span>
+            </div>
+          </div>
+
+          <DialogFooter class="gap-2">
+            <Button type="button" variant="ghost" :disabled="yearlySaving" @click="yearlyDialogOpen = false">
+              Cancel
+            </Button>
+            <Button type="button" :disabled="yearlySaving" @click="handleSaveYearly">
+              {{ yearlySaving ? "Saving…" : "Save Aim" }}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Tabs v-model="selectedYearStr">
+        <TabsList class="w-full">
+          <TabsTrigger class="flex-1" :value="String(currentYear - 1)">
+            {{ currentYear - 1 }}
+          </TabsTrigger>
+          <TabsTrigger class="flex-1" :value="String(currentYear)">
+            {{ currentYear }}
+          </TabsTrigger>
+          <TabsTrigger class="flex-1" :value="String(currentYear + 1)">
+            {{ currentYear + 1 }}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </div>
+
+    <!-- Weekly List -->
+    <p v-if="weeklyPending" class="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
+      Loading weekly aims…
+    </p>
+    <p v-else-if="weeklyError" class="rounded-xl border border-destructive/40 bg-destructive/10 p-5 text-sm text-destructive">
+      Unable to load weekly aims.
+    </p>
+
+    <section v-else class="grid gap-3">
+      <div
+        v-for="aim in aimList"
+        :key="`${aim.year}-${aim.weeknum}`"
+        :ref="(el) => { if (el) weekElementMap[aim.weeknum] = el as HTMLElement; }"
+      >
+        <Card
+          class="gap-0 py-0 transition-colors hover:border-primary/40"
+          :class="isCurrentWeek(aim) && 'border-primary ring-1 ring-primary/50'"
+        >
+          <WeeklyAimDialog :aim="aim" @saved="handleWeeklySaved">
+            <template #trigger>
+              <button
+                type="button"
+                class="grid min-h-28 w-full cursor-pointer grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 p-4 text-left sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:p-5"
+              >
+                <div class="flex flex-col items-start gap-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="grid size-7 place-items-center rounded bg-accent text-xs font-bold text-primary">
+                      {{ String(aim.weeknum).padStart(2, "0") }}
+                    </span>
+                    <span
+                      v-if="isCurrentWeek(aim)"
+                      class="rounded bg-crimson px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white"
+                    >
+                      Now
+                    </span>
+                  </div>
+                  <span class="text-xs font-medium">Week {{ aim.weeknum }}</span>
+                  <span class="text-[11px] text-muted-foreground">
+                    {{ getWeekDateRange(aim.year, aim.weeknum).label }}
+                  </span>
+                </div>
+
+                <p
+                  class="min-w-0 whitespace-pre-wrap break-words text-sm leading-relaxed"
+                  :class="!aim.aims.trim() && 'italic text-muted-foreground'"
+                >
+                  {{ aim.aims || "No aim set yet. Click to plan this week." }}
+                </p>
+              </button>
+            </template>
+          </WeeklyAimDialog>
+
+          <div class="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
+            <span :class="aim.aims.trim() && 'font-medium text-primary'">
+              {{ aim.aims.trim() ? "Aim set" : "Not set" }} · {{ aim.aims.length }}/200
+            </span>
+
+            <NuxtLink :to="getDailyRouteForWeek(aim)" class="hover:text-primary">
+              Daily plan →
+            </NuxtLink>
+          </div>
+        </Card>
+      </div>
+    </section>
+  </div>
+</template>

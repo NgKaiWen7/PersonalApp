@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import type { WeeklyAim } from "~/shared/types/aim";
+import { getWeekDateRange } from "~/composables/useAims";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
 import { Textarea } from "~/components/ui/textarea";
+
+const MAX_LENGTH = 200;
 
 const props = defineProps<{
   aim: WeeklyAim;
@@ -23,6 +27,10 @@ const open = ref(false);
 const draft = ref(props.aim.aims);
 const saving = ref(false);
 const saveError = ref("");
+
+const dateRangeLabel = computed(() =>
+  getWeekDateRange(props.aim.year, props.aim.weeknum).label,
+);
 
 watch(open, (isOpen) => {
   if (isOpen) {
@@ -45,39 +53,31 @@ async function saveAim() {
   saveError.value = "";
 
   try {
-    let savedAim: WeeklyAim;
+    const result =
+      props.aim.id == null
+        ? await $fetch<WeeklyAim[]>("/api/weeklyaim", {
+            method: "POST",
+            body: {
+              weeknum: props.aim.weeknum,
+              year: props.aim.year,
+              aims: draft.value,
+            },
+          })
+        : await $fetch<WeeklyAim[]>("/api/weeklyaim", {
+            method: "PATCH",
+            body: {
+              id: props.aim.id,
+              aims: draft.value,
+            },
+          });
 
-    if (props.aim.id == null) {
-      const result = await $fetch<{ id: number }[]>("/api/weeklyaim", {
-        method: "POST",
-        body: {
-          weeknum: props.aim.weeknum,
-          year: props.aim.year,
-          aims: draft.value,
-        },
-      });
-
-      savedAim = {
-        ...props.aim,
-        id: result[0]?.id,
-        aims: draft.value,
-      };
-    } else {
-      const result = await $fetch<WeeklyAim[]>("/api/weeklyaim", {
-        method: "PATCH",
-        body: {
-          id: props.aim.id,
-          aims: draft.value,
-        },
-      });
-
-      savedAim = result[0] ?? { ...props.aim, aims: draft.value };
-    }
-
+    const savedAim = result[0] ?? { ...props.aim, aims: draft.value };
     emit("saved", savedAim);
+    await refreshNuxtData(`weeklyaim-${props.aim.year}`);
     open.value = false;
-  } catch {
-    saveError.value = "Unable to save this weekly aim. Please try again.";
+  } catch (err: any) {
+    saveError.value =
+      err?.data?.statusMessage || "Unable to save this weekly aim.";
   } finally {
     saving.value = false;
   }
@@ -90,33 +90,33 @@ async function saveAim() {
       <slot name="trigger" />
     </DialogTrigger>
 
-    <DialogContent
-      class="max-h-[90dvh] overflow-y-auto border-stone-800 bg-stone-900 text-stone-100 sm:max-w-3xl sm:p-8"
-    >
+    <DialogContent class="sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>Week {{ aim.weeknum }} aim</DialogTitle>
+        <DialogTitle class="text-primary">
+          Week {{ aim.weeknum }} Aim ({{ aim.year }})
+        </DialogTitle>
+        <DialogDescription>{{ dateRangeLabel }}</DialogDescription>
       </DialogHeader>
 
       <div class="space-y-2">
         <Textarea
-          :id="`edit-week-${aim.year}-${aim.weeknum}`"
           v-model="draft"
-          :placeholder="`Aim for week ${aim.weeknum}`"
-          class="min-h-48 resize-y border-stone-700 bg-stone-950 text-stone-100 placeholder:text-stone-600 focus-visible:ring-amber-400 sm:min-h-64"
+          :maxlength="MAX_LENGTH"
+          :placeholder="`Main focus for week ${aim.weeknum}…`"
+          class="min-h-40 resize-y"
         />
-        <p v-if="saveError" class="text-sm text-red-300">
-          {{ saveError }}
-        </p>
+        <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <span class="text-destructive">{{ saveError }}</span>
+          <span>{{ draft.length }}/{{ MAX_LENGTH }}</span>
+        </div>
       </div>
 
-      <DialogFooter>
-        <Button
-          type="button"
-          class="bg-amber-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-amber-300"
-          :disabled="saving"
-          @click="saveAim"
-        >
-          {{ saving ? "Saving…" : "Done" }}
+      <DialogFooter class="gap-2">
+        <Button type="button" variant="ghost" :disabled="saving" @click="open = false">
+          Cancel
+        </Button>
+        <Button type="button" :disabled="saving" @click="saveAim">
+          {{ saving ? "Saving…" : "Save Aim" }}
         </Button>
       </DialogFooter>
     </DialogContent>

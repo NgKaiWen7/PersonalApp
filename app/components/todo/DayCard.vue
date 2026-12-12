@@ -1,65 +1,162 @@
 <script setup lang="ts">
+import { CheckSquare, Eye, SquarePen } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 const props = defineProps<{
   uuid: string;
+  dateLabel: string;
   title: string;
   description: string;
+  loading?: boolean;
+  saving?: boolean;
+  saved?: boolean;
+  errorMessage?: string;
 }>();
-const title = ref(props.title);
-const description = ref(props.description);
-const saved = ref(false);
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    void updateTodo();
-  }, 500);
-}
-async function updateTodo() {
-  if (!props.uuid) {
-    return;
-  }
 
-  await $fetch(`/api/todo/${props.uuid}`, {
-    method: "PATCH",
-    body: {
-      title: title.value,
-      description: description.value,
-    },
+const emit = defineEmits<{
+  save: [payload: { uuid: string; title: string; description: string }];
+}>();
+
+const localTitle = ref(props.title);
+const localDescription = ref(props.description);
+const checklistPreview = ref(false);
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  () => [props.uuid, props.title, props.description] as const,
+  ([, nextTitle, nextDesc]) => {
+    clearTimeout(saveTimer);
+    localTitle.value = nextTitle;
+    localDescription.value = nextDesc;
+  },
+);
+
+function flushSave() {
+  clearTimeout(saveTimer);
+  emit("save", {
+    uuid: props.uuid,
+    title: localTitle.value,
+    description: localDescription.value,
   });
-  saved.value = true;
-  setTimeout(() => {
-    saved.value = false;
-  }, 1000);
 }
-watch(
-  () => props.title,
-  (value) => {
-    title.value = value;
-  },
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 500);
+}
+
+function insertTaskItem() {
+  const prefix = localDescription.value && !localDescription.value.endsWith("\n") ? "\n" : "";
+  localDescription.value = `${localDescription.value}${prefix}- [ ] `;
+  checklistPreview.value = false;
+  scheduleSave();
+}
+
+const parsedLines = computed(() =>
+  (localDescription.value || "").split("\n").map((raw, index) => {
+    const match = /^(\s*[-*]\s*\[)([ xX])(\]\s*)(.*)$/.exec(raw);
+    return match
+      ? { index, raw, isTask: true, checked: match[2]!.toLowerCase() === "x", text: match[4] ?? "" }
+      : { index, raw, isTask: false, checked: false, text: raw };
+  }),
 );
-watch(
-  () => props.description,
-  (value) => {
-    description.value = value;
-  },
-);
+
+const taskStats = computed(() => {
+  const tasks = parsedLines.value.filter((l) => l.isTask);
+  return { total: tasks.length, done: tasks.filter((l) => l.checked).length };
+});
+
+function toggleTaskLine(lineIndex: number) {
+  const lines = (localDescription.value || "").split("\n");
+  if (lines[lineIndex] === undefined) return;
+  lines[lineIndex] = lines[lineIndex]!.replace(
+    /^(\s*[-*]\s*\[)([ xX])(\]\s*)/,
+    (_, p1, state, p3) => `${p1}${state.toLowerCase() === "x" ? " " : "x"}${p3}`,
+  );
+  localDescription.value = lines.join("\n");
+  flushSave();
+}
+
+onUnmounted(() => clearTimeout(saveTimer));
 </script>
 
 <template>
-  <Saved :show="saved" />
-    <Input
-      v-model="title"
-      class="h-auto w-full rounded-none border-0 bg-transparent px-5 text-6xl font-bold shadow-none outline-none placeholder:text-slate-600 focus-visible:ring-0"
-      placeholder="Title"
-      @input="save"
-    />
-    <Textarea
-      v-model="description"
-      class="min-h-[60vh] w-full resize-none rounded-none border-0 bg-transparent px-5 text-xl font-bold leading-9 text-slate-300 shadow-none outline-none placeholder:text-slate-600 focus-visible:ring-0"
-      placeholder="Write your day..."
-      @input="save"
-    />
+  <div class="flex h-full flex-col">
+    <Saved :show="Boolean(saved)" />
+
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2 text-xs text-muted-foreground">
+      <div class="flex items-center gap-3">
+        <span class="font-medium text-foreground">{{ dateLabel }}</span>
+        <span v-if="taskStats.total > 0" class="rounded bg-accent px-2 py-0.5 text-primary">
+          {{ taskStats.done }}/{{ taskStats.total }} done
+        </span>
+        <span v-if="saving" class="text-primary">Saving…</span>
+        <span v-else-if="errorMessage" class="text-destructive">{{ errorMessage }}</span>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <Button type="button" variant="ghost" size="xs" @click="insertTaskItem">
+          <CheckSquare class="size-3.5 text-primary" />
+          + Task
+        </Button>
+
+        <Button
+          v-if="taskStats.total > 0"
+          type="button"
+          variant="ghost"
+          size="xs"
+          @click="checklistPreview = !checklistPreview"
+        >
+          <SquarePen v-if="checklistPreview" class="size-3.5" />
+          <Eye v-else class="size-3.5" />
+          {{ checklistPreview ? "Edit" : "Checklist" }}
+        </Button>
+      </div>
+    </div>
+
+    <p v-if="loading" class="p-6 text-sm text-muted-foreground">Loading daily plan…</p>
+
+    <template v-else>
+      <Input
+        v-model="localTitle"
+        class="h-auto rounded-none border-0 bg-transparent px-5 py-4 text-2xl font-bold shadow-none focus-visible:ring-0 sm:text-4xl"
+        placeholder="Daily Aim Title"
+        @input="scheduleSave"
+        @blur="flushSave"
+      />
+
+      <div v-if="checklistPreview" class="min-h-[55vh] flex-1 space-y-1.5 overflow-y-auto px-5 py-3">
+        <template v-for="line in parsedLines" :key="line.index">
+          <label
+            v-if="line.isTask"
+            class="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60"
+          >
+            <input
+              type="checkbox"
+              :checked="line.checked"
+              class="mt-1 size-4 accent-primary"
+              @change="toggleTaskLine(line.index)"
+            />
+            <span :class="line.checked && 'text-muted-foreground line-through'">
+              {{ line.text || "Untitled task" }}
+            </span>
+          </label>
+          <p v-else-if="line.raw.trim()" class="px-2 text-sm text-muted-foreground">
+            {{ line.raw }}
+          </p>
+        </template>
+      </div>
+
+      <Textarea
+        v-else
+        v-model="localDescription"
+        class="min-h-[55vh] flex-1 resize-none rounded-none border-0 bg-transparent px-5 py-3 text-base leading-8 shadow-none focus-visible:ring-0 sm:text-lg"
+        placeholder="Write your daily aims and tasks (use '- [ ] task' for checkboxes)…"
+        @input="scheduleSave"
+        @blur="flushSave"
+      />
+    </template>
+  </div>
 </template>

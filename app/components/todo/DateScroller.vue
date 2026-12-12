@@ -1,82 +1,111 @@
 <script setup lang="ts">
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-const selectedOffset = ref(0);
-const dateButtons = ref<Record<number, HTMLElement>>({});
-const dates = Array.from({ length: 29 }, (_, i) => i - 14);
-onMounted(() => {
-    selectDate(0);
-});
-function goToday() {
-    selectedOffset.value = 0;
-    selectDate(0);
-}
-function formatDate(offset: number) {
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
-    return date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-    });
-}
-const emit = defineEmits<{
-    "date-change": [date: Date];
+import { Button } from "@/components/ui/button";
+import { formatLocalDate, parseLocalDate } from "~/composables/useTodo";
+
+const props = defineProps<{
+  selectedDate: Date;
 }>();
-function selectDate(offset: number) {
-    selectedOffset.value = offset;
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
-    emit("date-change", date);
-    nextTick(() => {
-        dateButtons.value[offset]?.scrollIntoView({
-            behavior: "smooth",
-            block: "nearest",
-            inline: "center",
-        });
-    });
+
+const emit = defineEmits<{
+  "date-change": [date: Date];
+}>();
+
+const dateButtons = ref<Record<number, HTMLElement>>({});
+const offsets = Array.from({ length: 29 }, (_, i) => i - 14);
+
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+
+const selectedOffset = computed(() => {
+  const target = new Date(
+    props.selectedDate.getFullYear(),
+    props.selectedDate.getMonth(),
+    props.selectedDate.getDate(),
+  );
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+});
+
+const dateInputStr = computed(() => formatLocalDate(props.selectedDate));
+
+function getDateForOffset(offset: number): Date {
+  const d = new Date(today);
+  d.setDate(d.getDate() + offset);
+  return d;
 }
+
+function formatOffsetLabel(offset: number): string {
+  return getDateForOffset(offset).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function centerSelectedButton() {
+  nextTick(() => {
+    dateButtons.value[selectedOffset.value]?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  });
+}
+
+function handleDatePicker(event: Event) {
+  const parsed = parseLocalDate((event.target as HTMLInputElement).value);
+  if (parsed) emit("date-change", parsed);
+}
+
+watch(selectedOffset, centerSelectedButton);
+onMounted(centerSelectedButton);
 </script>
+
 <template>
-  <div class="relative border-b border-white/[0.08] bg-black text-white">
+  <div class="relative border-b bg-background">
     <ScrollArea class="w-full min-w-0 whitespace-nowrap">
-      <div class="flex h-[76px] w-max items-center gap-1.5 px-4 pr-28">
+      <div class="flex h-18 w-max items-center gap-1.5 px-4 pr-56">
         <Button
-          v-for="offset in dates"
+          v-for="offset in offsets"
           :key="offset"
-          :ref="(el) => {
-            if (el) dateButtons[offset] = el.$el
+          :ref="(el: any) => {
+            const dom = el?.$el ?? el;
+            if (dom) dateButtons[offset] = dom;
           }"
           :variant="offset === selectedOffset ? 'default' : 'ghost'"
-          :class="[
-            'h-16 min-w-[86px] shrink-0 rounded-xl border transition-all duration-200',
-            offset === selectedOffset
-              ? 'border-[#C5A24A] bg-[#C5A24A] text-black shadow-[0_4px_20px_rgba(197,162,74,0.12)] hover:bg-[#D8B65A]'
-              : 'border-transparent bg-transparent text-neutral-500 hover:border-[#C5A24A]/20 hover:bg-white/[0.04] hover:text-[#C5A24A]'
-          ]"
-          @click="selectDate(offset)"
+          class="h-14 min-w-24 shrink-0 flex-col gap-0.5 rounded-lg"
+          :class="offset !== selectedOffset && 'text-muted-foreground'"
+          @click="emit('date-change', getDateForOffset(offset))"
         >
-          <div class="flex flex-col items-center gap-0.5">
-            <span class="text-sm font-bold">
-              {{ offset === 0 ? "Today" : formatDate(offset) }}
-            </span>
-
-            <span class="text-xs font-bold opacity-60">
-              {{ offset > 0 ? `+${offset}` : offset }}
-            </span>
-          </div>
+          <span class="text-xs font-semibold">
+            {{ offset === 0 ? "Today" : formatOffsetLabel(offset) }}
+          </span>
+          <span class="text-[11px] opacity-75">
+            {{ offset === 0 ? formatOffsetLabel(0) : offset > 0 ? `+${offset}d` : `${offset}d` }}
+          </span>
         </Button>
       </div>
 
       <ScrollBar orientation="horizontal" />
     </ScrollArea>
 
-    <!-- Always visible -->
-    <Button
-      v-if="selectedOffset !== 0"
-      variant="outline"
-      class="absolute right-4 top-1/2 h-10 -translate-y-1/2 rounded-lg border-[#C5A24A]/40 bg-black px-4 text-[#C5A24A] shadow-lg hover:border-[#C5A24A]/60 hover:bg-[#C5A24A]/10 hover:text-[#D8B65A]"
-      @click="goToday"
-    >
-      Today
-    </Button>
+    <div class="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2 bg-background/95 pl-2">
+      <input
+        :value="dateInputStr"
+        type="date"
+        aria-label="Pick date"
+        class="h-8 rounded-md border bg-card px-2 text-xs outline-none focus:border-primary"
+        @change="handleDatePicker"
+      />
+      <Button
+        v-if="selectedOffset !== 0"
+        size="sm"
+        variant="outline"
+        class="border-crimson/50 text-crimson hover:bg-crimson/10 hover:text-crimson"
+        @click="emit('date-change', new Date(today))"
+      >
+        Today
+      </Button>
+    </div>
   </div>
 </template>

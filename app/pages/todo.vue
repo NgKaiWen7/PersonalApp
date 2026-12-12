@@ -1,36 +1,57 @@
 <script setup lang="ts">
-
 definePageMeta({ middleware: "auth" });
-const today = new Date();
-const selectedDate = ref(today);
-function handleDateChange(date: Date) {
-    selectedDate.value = date;
-}
-function formatLocalDate(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-}
-const { data: todos } = await useFetch("/api/todo", {
-    query: {
-        date: computed(() => {
-            return formatLocalDate(selectedDate.value);
-        }),
-    },
-});
-</script>
-<template>
-    <div class="flex h-screen flex-col">
-        <todoWeeklyScroller :selected-date="selectedDate" />
-        <todoDateScroller @date-change="handleDateChange" />
 
-        <div class="min-h-0 flex-1">
-            <todoDayCard
-                :uuid="todos?.[0]?.uuid ?? ''"
-                :title="todos?.[0]?.title ?? ''"
-                :description="todos?.[0]?.description ?? ''"
-            />
-        </div>
+const {
+  selectedDate,
+  currentTodo,
+  pending,
+  error,
+  saving,
+  saved,
+  saveError,
+  selectDate,
+  saveTodo,
+} = useTodo();
+
+const formattedHeading = computed(() =>
+  selectedDate.value.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }),
+);
+
+async function handleSave(payload: { uuid: string; title: string; description: string }) {
+  try {
+    await saveTodo(payload.uuid, payload.title, payload.description);
+  } catch {
+    // saveError shown in DayCard
+  }
+}
+</script>
+
+<template>
+  <div class="flex min-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-xl border bg-card">
+    <TodoWeeklyScroller :selected-date="selectedDate" />
+    <TodoDateScroller :selected-date="selectedDate" @date-change="selectDate" />
+
+    <p v-if="error" class="p-6 text-sm text-destructive">
+      Unable to load daily plan: {{ error.message }}
+    </p>
+
+    <div v-else class="min-h-0 flex-1">
+      <TodoDayCard
+        :uuid="currentTodo.uuid"
+        :date-label="formattedHeading"
+        :title="currentTodo.title"
+        :description="currentTodo.description"
+        :loading="pending"
+        :saving="saving"
+        :saved="saved"
+        :error-message="saveError"
+        @save="handleSave"
+      />
     </div>
+  </div>
 </template>
