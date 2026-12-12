@@ -1,23 +1,12 @@
+import { readBody } from "h3";
+import { createOrSaveWeeklyAim } from "../../services/aim.service";
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event);
-  const { weeknum, aims, year } = body;
-
-  if (!Number.isInteger(year) || !Number.isInteger(weeknum) || typeof aims !== "string") {
-    throw createError({
-      statusCode: 400,
-      statusMessage: "id and aims are required",
-    });
-  }
-
-  const result = await pool.query(
-    `
-      INSERT INTO weeklyaim
-      (weeknum, aims, year)
-      VALUES ($1, $2, $3)
-      RETURNING id
-    `,
-    [weeknum, aims, year],
+  const saved = await createOrSaveWeeklyAim(
+    Number(body?.year),
+    Number(body?.weeknum),
+    body?.aims,
   );
-
-  return result.rows;
+  return [saved];
 });

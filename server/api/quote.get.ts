@@ -1,5 +1,5 @@
-export default defineEventHandler(async () => {
-  const result = await $fetch("https://zenquotes.io/api/random");
+import { fetchDailyQuote } from "../services/quote.service";
 
-  return result[0];
+export default defineEventHandler(async () => {
+  return fetchDailyQuote();
 });
