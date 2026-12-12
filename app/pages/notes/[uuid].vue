@@ -1,24 +1,25 @@
 <script setup lang="ts">
-import Editor from '~/components/note/Editor.vue';
+import Editor from "~/components/note/Editor.vue";
 import { ArrowLeft } from "@lucide/vue";
-import { Button } from '@/components/ui/button'
+import { Button } from "@/components/ui/button";
 
-function handleBack() {
-    navigateTo("/notes");
-}
-const route = useRoute()
-const noteId = computed(() => String(route.params.uuid ?? ''))
+definePageMeta({ middleware: "auth" });
 
-function handleDelete(){
-    navigateTo("/notes");
-}
+const route = useRoute();
+const noteId = computed(() => String(route.params.uuid ?? ""));
 </script>
 
 <template>
-    <Button variant="ghost" aria-label="Back to notes" title="Back to notes"
-        class="flex size-10 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] !p-0 text-neutral-400 hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white"
-        @click="handleBack">
-        <ArrowLeft class="size-4" />
+  <div class="mx-auto max-w-5xl space-y-4">
+    <Button
+      variant="outline"
+      size="icon-sm"
+      aria-label="Back to notes"
+      title="Back to notes"
+      @click="navigateTo('/notes')"
+    >
+      <ArrowLeft class="size-4" />
     </Button>
-    <Editor :note-id="noteId"  @deleteNote="handleDelete" />
+    <Editor :note-id="noteId" @delete-note="navigateTo('/notes')" />
+  </div>
 </template>

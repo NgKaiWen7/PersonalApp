@@ -1,143 +1,181 @@
 <script setup lang="ts">
 import { Save, Trash2, View, SquarePenIcon } from "@lucide/vue";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from '@/components/ui/button'
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+import { marked } from "marked";
+import DOMPurify from "isomorphic-dompurify";
 
-// NoteID must place here to allow notes to appear every where
 const props = defineProps<{
-    noteId: string;
+  noteId: string;
 }>();
-const emit = defineEmits(['deleteNote'])
 
-interface Note {
-    id: string;
-    title: string;
-    content: string;
-}
+const emit = defineEmits<{
+  deleteNote: [];
+  saved: [];
+}>();
 
-const isMarkdown = ref(true)
-const saved = ref(false);
+const {
+  title,
+  content,
+  pending,
+  error,
+  saving,
+  saved,
+  deleting,
+  uploadingImage,
+  saveError,
+  saveNote,
+  deleteNote,
+  uploadNoteImage,
+} = useNoteDetail(() => props.noteId);
+
+const isMarkdown = ref(false);
+const cursorPosition = ref(0);
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-const { data: note, pending, error } = await useFetch<Note>(
-    `/api/notes/${props.noteId}`
+watch(
+  [pending, content],
+  ([isPending, val], [wasPending]) => {
+    if (wasPending && !isPending) {
+      isMarkdown.value = Boolean(val.trim());
+    }
+  },
+  { once: true },
 );
 
-const title = ref(note.value?.title ?? "");
-const content = ref(note.value?.content ?? "");
-const cursorPosition = ref(0);
-
-function handleChange() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveNote, 1000);
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    await saveNote();
+    emit("saved");
+  }, 800);
 }
 
-async function saveNote() {
-    clearTimeout(saveTimer);
-    const response = await fetch(`/api/notes/${props.noteId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            title: title.value,
-            content: content.value,
-        }),
-    });
-
-    if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    saved.value = true;
-    setTimeout(() => {
-        saved.value = false;
-    }, 1000);
+async function handleManualSave() {
+  clearTimeout(saveTimer);
+  await saveNote();
+  emit("saved");
 }
 
 async function handleDelete() {
-    try {
-        await $fetch(`/api/notes/${props.noteId}`, {
-            method: 'DELETE',
-        })
-    } catch (error) {
-        console.error('Failed to delete note:', error)
-    }
-    await emit('deleteNote')
-}
-
-function toggleView() {
-    isMarkdown.value = !isMarkdown.value
+  clearTimeout(saveTimer);
+  try {
+    await deleteNote();
+    emit("deleteNote");
+  } catch {
+    // saveError shown below
+  }
 }
 
 const renderedHtml = computed(() => {
-    const headerHtml = marked.parse(`# ${title.value}`);
-    const contentHtml = marked.parse(content.value);
-    const sanitizedHTML = DOMPurify.sanitize(headerHtml + '\n' + contentHtml);
-    return sanitizedHTML
+  const headerHtml = marked.parse(`# ${title.value || "Untitled"}`) as string;
+  const contentHtml = marked.parse(content.value || "") as string;
+  return DOMPurify.sanitize(`${headerHtml}\n${contentHtml}`);
 });
 
 function updateCursorPosition(event: Event) {
-    const target = event.target as HTMLTextAreaElement
-    cursorPosition.value = target.selectionStart ?? 0
+  cursorPosition.value = (event.target as HTMLTextAreaElement).selectionStart ?? 0;
 }
-async function handlePaste(event: ClipboardEvent) {
-    const items = event.clipboardData?.items;
-    if (!items) return;
 
-    for (const item of items) {
-        if (!item.type.startsWith("image/")) continue;
-        event.preventDefault();
-        const file = item.getAsFile();
-        if (file) {
-            console.log("saving..")
-            const formData = new FormData();
-            formData.append('note_id', props.noteId);
-            formData.append('image', file);
-            const image_uuid = await $fetch(`/api/image`, {
-                method: 'POST', body: formData
-            })
-            const position = cursorPosition.value;
-            const markdown = `\n![](/api/image/${image_uuid})\n`;
-            content.value =
-                content.value.slice(0, position) +
-                markdown +
-                content.value.slice(position);
-        }
-        return;
+async function handlePaste(event: ClipboardEvent) {
+  const items = event.clipboardData?.items;
+  if (!items) return;
+
+  for (const item of items) {
+    if (!item.type.startsWith("image/")) continue;
+    event.preventDefault();
+    const file = item.getAsFile();
+    if (file) {
+      const imageUuid = await uploadNoteImage(file);
+      const pos = cursorPosition.value;
+      const markdown = `\n![](/api/image/${imageUuid})\n`;
+      content.value = `${content.value.slice(0, pos)}${markdown}${content.value.slice(pos)}`;
+      await handleManualSave();
     }
+    return;
+  }
 }
+
 onUnmounted(() => clearTimeout(saveTimer));
 </script>
 
 <template>
+  <div class="space-y-3">
     <Saved :show="saved" />
-    <div class="flex items-center gap-2">
-        <Input v-model="title" type="text" class="w-full bg-transparent text-2xl font-bold text-white outline-none"
-            placeholder="Note title" @blur="handleChange" />
-        <Button variant="ghost" aria-label="Delete note" title="Delete note"
-            class="flex size-10 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/[0.06] !p-0 text-blue-300 hover:border-blue-400/35 hover:bg-blue-400/[0.12] hover:text-blue-200"
-            @click="toggleView">
-            <View v-if="isMarkdown" class="size-4" />
-            <SquarePenIcon v-else="" class="size-4" />
+
+    <p v-if="pending" class="py-8 text-sm text-muted-foreground">Loading note…</p>
+
+    <p v-else-if="error" class="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+      Unable to load note: {{ error.message }}
+    </p>
+
+    <template v-else>
+      <div class="flex items-center gap-2">
+        <Input
+          v-model="title"
+          type="text"
+          class="h-10 text-lg font-bold"
+          placeholder="Note title"
+          @input="scheduleSave"
+        />
+
+        <span v-if="saving || uploadingImage" class="shrink-0 text-xs text-primary">
+          {{ uploadingImage ? "Uploading…" : "Saving…" }}
+        </span>
+
+        <Button
+          variant="outline"
+          size="icon"
+          :aria-label="isMarkdown ? 'Edit note' : 'Preview markdown'"
+          :title="isMarkdown ? 'Edit note' : 'Preview markdown'"
+          @click="isMarkdown = !isMarkdown"
+        >
+          <SquarePenIcon v-if="isMarkdown" />
+          <View v-else />
         </Button>
-        <Button aria-label="Save note" title="Save note"
-            class="flex size-10 items-center justify-center rounded-lg bg-[radial-gradient(circle_at_center,#f3d77d_0%,#d8b65a_46%,#b78e32_100%)] !p-0 text-[#17140b] shadow-[0_4px_16px_rgba(197,162,74,0.18)] hover:brightness-110"
-            @click="saveNote">
-            <Save class="size-4" />
+
+        <Button
+          size="icon"
+          aria-label="Save note"
+          title="Save note"
+          :disabled="saving"
+          @click="handleManualSave"
+        >
+          <Save />
         </Button>
-        <Button variant="ghost" aria-label="Delete note" title="Delete note"
-            class="flex size-10 items-center justify-center rounded-lg border border-red-400/20 bg-red-400/[0.06] !p-0 text-red-300 hover:border-red-400/35 hover:bg-red-400/[0.12] hover:text-red-200"
-            @click="handleDelete">
-            <Trash2 class="size-4" />
+
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Delete note"
+          title="Delete note"
+          :disabled="deleting"
+          class="border-destructive/40 text-destructive hover:bg-destructive/15 hover:text-destructive"
+          @click="handleDelete"
+        >
+          <Trash2 />
         </Button>
-    </div>
-    <ClientOnly>
-        <div v-if="isMarkdown" class="markdown-body" v-html="renderedHtml" />
-        <Textarea v-else="" v-model="content" ref="editorRef"
-            class="min-h-[60vh] w-full resize-none rounded-md bg-slate-950 p-4 text-sm leading-relaxed text-white outline-none"
-            placeholder="Start writing..." @click="updateCursorPosition" @select="updateCursorPosition"
-            @keyup="updateCursorPosition" @paste="handlePaste" @blur="handleChange" />
-    </ClientOnly>
+      </div>
+
+      <p v-if="saveError" class="text-sm text-destructive">{{ saveError }}</p>
+
+      <div
+        v-if="isMarkdown"
+        class="markdown-body min-h-[45vh] rounded-lg border bg-card p-5"
+        v-html="renderedHtml"
+      />
+      <Textarea
+        v-else
+        v-model="content"
+        class="min-h-[60vh] resize-none bg-card p-4 text-sm leading-relaxed"
+        placeholder="Start writing (Markdown & image paste supported)…"
+        @input="scheduleSave"
+        @click="updateCursorPosition"
+        @select="updateCursorPosition"
+        @keyup="updateCursorPosition"
+        @paste="handlePaste"
+      />
+    </template>
+  </div>
 </template>
