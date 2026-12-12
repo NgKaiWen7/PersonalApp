@@ -1,5 +1,5 @@
 <template>
-    <div class="min-h-screen bg-black text-white">
-        <slot />
-    </div>
+  <div class="min-h-screen bg-background text-foreground">
+    <slot />
+  </div>
 </template>

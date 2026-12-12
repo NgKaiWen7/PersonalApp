@@ -35,6 +35,9 @@ export default defineNuxtConfig({
 
   app: {
     head: {
+      htmlAttrs: {
+        class: "dark",
+      },
       link: [
         {
           rel: "icon",
