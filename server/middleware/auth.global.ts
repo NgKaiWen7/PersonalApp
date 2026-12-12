@@ -1,10 +1,15 @@
+import { createError, getCookie, getHeader, getRequestURL, sendRedirect } from "h3";
+import { findValidUserByToken } from "../repositories/auth.repository";
+
 const bypass = new Set([
   "/login",
   "/api/auth",
+  "/api/auth/logout",
 ]);
 
 export default defineEventHandler(async (event) => {
-  const path = getRequestURL(event).pathname.replace(/\/+$/, "") || "/";
+  const url = getRequestURL(event);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
 
   if (bypass.has(path)) {
     return;
@@ -26,28 +31,24 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    return sendRedirect(event, "/login", 302);
+    const fullPath = `${url.pathname}${url.search}`;
+    const loginUrl =
+      fullPath && fullPath !== "/"
+        ? `/login?redirect=${encodeURIComponent(fullPath)}`
+        : "/login";
+
+    return sendRedirect(event, loginUrl, 302);
   };
 
   const token = getCookie(event, "session");
-
   if (!token) {
     return unauthorized();
   }
 
-  const result = await pool.query(
-    `
-    SELECT id, username
-    FROM users
-    WHERE token = $1
-      AND validated_date > NOW() - INTERVAL '30 days'
-    `,
-    [token],
-  );
-
-  if (result.rowCount === 0) {
+  const user = await findValidUserByToken(token);
+  if (!user) {
     return unauthorized();
   }
 
-  event.context.user = result.rows[0];
+  event.context.user = user;
 });
