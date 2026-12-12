@@ -260,11 +260,7 @@ function isCurrentWeek(aim: WeeklyAim) {
             </template>
           </WeeklyAimDialog>
 
-          <div class="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
-            <span :class="aim.aims.trim() && 'font-medium text-primary'">
-              {{ aim.aims.trim() ? "Aim set" : "Not set" }}
-            </span>
-
+          <div class="flex items-center justify-end border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
             <NuxtLink :to="getDailyRouteForWeek(aim)" class="hover:text-primary">
               Daily plan →
             </NuxtLink>
