@@ -81,15 +81,21 @@ export async function createOrSaveWeeklyAim(
 }
 
 export async function updateWeeklyAim(id: unknown, aims: unknown): Promise<WeeklyAim> {
-  const numericId = Number(id);
-  if (!Number.isInteger(numericId) || typeof aims !== "string") {
+  const validId =
+    typeof id === "string"
+      ? id.trim()
+      : typeof id === "number" && Number.isInteger(id)
+        ? id
+        : null;
+
+  if (validId == null || validId === "" || typeof aims !== "string") {
     throw createError({
       statusCode: 400,
       statusMessage: "id and aims are required",
     });
   }
 
-  const updated = await updateWeeklyAimRow(numericId, aims);
+  const updated = await updateWeeklyAimRow(validId, aims);
   if (!updated) {
     throw createError({
       statusCode: 404,

@@ -1,5 +1,5 @@
 export interface WeeklyAim {
-  id?: number;
+  id?: string | number;
   weeknum: number;
   year: number;
   aims: string;

@@ -79,7 +79,7 @@ export async function insertWeeklyAimRow(year: number, weeknum: number, aims: st
   return result.rows[0]!;
 }
 
-export async function updateWeeklyAimRow(id: number, aims: string): Promise<WeeklyAim | null> {
+export async function updateWeeklyAimRow(id: string | number, aims: string): Promise<WeeklyAim | null> {
   const result = await pool.query<WeeklyAim>(
     `
       UPDATE weeklyaim
